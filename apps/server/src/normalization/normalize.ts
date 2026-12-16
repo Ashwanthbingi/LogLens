@@ -58,8 +58,7 @@ export function normalizeLogRecord(batchId: string, record: ParsedLogRecord): No
   const spanId = safeTraceId(record.spanId);
   const exception = exceptionParts(record);
   const exceptionType = exception.type === undefined ? undefined : redactText(exception.type);
-  const exceptionMessage =
-    exception.message === undefined ? undefined : redactText(exception.message);
+  const exceptionMessage = exception.message === undefined ? undefined : redactText(exception.message);
   const stackFrames = record.stackLines.map((line) => parseStackFrame(redactText(line).value));
   const timestamp = normalizeTimestamp(record.timestamp);
   const redactedFields = [
@@ -95,9 +94,7 @@ export function normalizeLogRecord(batchId: string, record: ParsedLogRecord): No
   };
 }
 
-export function sanitizeDeploymentMarkers(
-  markers: readonly DeploymentMarker[],
-): SanitizedDeploymentMarkers {
+export function sanitizeDeploymentMarkers(markers: readonly DeploymentMarker[]): SanitizedDeploymentMarkers {
   let redactedFields = 0;
   const sanitized = markers.map((marker) => {
     const service = redactText(marker.service.trim());
@@ -114,11 +111,7 @@ export function sanitizeDeploymentMarkers(
   return { markers: sanitized, redactedFields };
 }
 
-export function normalizeDeploymentMarker(
-  batchId: string,
-  marker: DeploymentMarker,
-  index: number,
-): NormalizedEvent {
+export function normalizeDeploymentMarker(batchId: string, marker: DeploymentMarker, index: number): NormalizedEvent {
   const service = normalizedText(marker.service, 'unknown');
   const version = redactText(marker.version);
   const note = marker.note === undefined ? undefined : redactText(marker.note);
@@ -141,11 +134,7 @@ export function normalizeDeploymentMarker(
       message: message.value,
       stackFrames: [],
     },
-    redactedFields: [
-      service.redacted,
-      version.redacted,
-      note?.redacted ?? false,
-      message.redacted,
-    ].filter(Boolean).length,
+    redactedFields: [service.redacted, version.redacted, note?.redacted ?? false, message.redacted].filter(Boolean)
+      .length,
   };
 }

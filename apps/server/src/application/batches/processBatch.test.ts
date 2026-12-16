@@ -1,15 +1,14 @@
 import type { BatchStatus, DeploymentMarker, LogEvent } from '@loglens/contracts';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type {
-  BatchQueuePayload,
-  BatchRepository,
-  LogEventRepository,
-} from './batchPorts.js';
+import type { AnalysisRepositoryPort, BatchQueuePayload, BatchRepository, LogEventRepository } from './batchPorts.js';
 import { processBatchJob } from './processBatch.js';
 import type { BatchDiagnostic, BatchRecord, BatchStats, NewBatchRecord } from '../../domain/batch.js';
 import { canTransitionBatchStatus } from '../../domain/batchStatus.js';
 import { sha256 } from '../../domain/contentHash.js';
+import type { ErrorGroup } from '@loglens/contracts';
+import type { ErrorGroupRecord } from '../../fingerprinting/fingerprint.js';
+import type { CorrelationGraph } from '@loglens/contracts';
 
 const validJsonl = readFileSync(new URL('../../../test/fixtures/valid.jsonl', import.meta.url));
 
@@ -37,6 +36,7 @@ class FakeBatchRepository implements BatchRepository {
         totalLines: 0,
         acceptedEvents: 0,
         malformedRecords: 0,
+        errorGroups: 0,
         redactedFields: 0,
         deploymentMarkerCount: 0,
       },
@@ -53,7 +53,20 @@ class FakeBatchRepository implements BatchRepository {
   }
 
   async findById(batchId: string): Promise<BatchRecord | null> {
-    return batchId === this.batch.batchId ? this.batch : null;
+    return batchId === this.batch.batchId
+      ? {
+          ...this.batch,
+          stats: { ...this.batch.stats },
+          diagnostics: [...this.batch.diagnostics],
+        }
+      : null;
+  }
+
+  async listRecent(): Promise<BatchRecord[]> {
+    return [this.batch];
+  }
+  async deleteById(batchId: string): Promise<boolean> {
+    return batchId === this.batch.batchId;
   }
 
   async transitionStatus(
@@ -76,12 +89,8 @@ class FakeBatchRepository implements BatchRepository {
     return true;
   }
 
-  async setProcessingResult(
-    batchId: string,
-    stats: BatchStats,
-    diagnostics: BatchDiagnostic[],
-  ): Promise<boolean> {
-    if (batchId !== this.batch.batchId || this.batch.status !== 'parsing') {
+  async setProcessingResult(batchId: string, stats: BatchStats, diagnostics: BatchDiagnostic[]): Promise<boolean> {
+    if (batchId !== this.batch.batchId || (this.batch.status !== 'parsing' && this.batch.status !== 'correlating')) {
       return false;
     }
     this.batch.stats = stats;
@@ -106,24 +115,70 @@ class FakeLogEventRepository implements LogEventRepository {
       throw new Error('simulated interruption after upsert');
     }
   }
+
+  async listForBatch(batchId: string): Promise<LogEvent[]> {
+    return [...this.events.values()].filter((event) => event.batchId === batchId);
+  }
+
+  async findPage(): Promise<LogEvent[]> {
+    return [];
+  }
+  async countForBatch(): Promise<number> {
+    return this.events.size;
+  }
+  async deleteForBatch(batchId: string): Promise<void> {
+    for (const [key, event] of this.events) if (event.batchId === batchId) this.events.delete(key);
+  }
+}
+
+class FakeAnalysisRepository implements AnalysisRepositoryPort {
+  groups: ErrorGroup[] = [];
+  graph: CorrelationGraph | null = null;
+  async replaceGroups(_batchId: string, groups: readonly ErrorGroupRecord[]): Promise<void> {
+    this.groups = groups.map((group) => ({
+      ...group,
+      firstSeen: group.firstSeen?.toISOString() ?? null,
+      lastSeen: group.lastSeen?.toISOString() ?? null,
+    }));
+  }
+  async listGroups(batchId: string): Promise<ErrorGroup[]> {
+    return this.groups.filter((group) => group.batchId === batchId);
+  }
+  async findGroup(groupId: string): Promise<ErrorGroup | null> {
+    return this.groups.find((group) => group.groupId === groupId) ?? null;
+  }
+  async saveGraph(graph: CorrelationGraph): Promise<void> {
+    this.graph = graph;
+  }
+  async findGraph(batchId: string): Promise<CorrelationGraph | null> {
+    return this.graph?.batchId === batchId ? this.graph : null;
+  }
+  async deleteForBatch(batchId: string): Promise<void> {
+    this.groups = this.groups.filter((group) => group.batchId !== batchId);
+    if (this.graph?.batchId === batchId) this.graph = null;
+  }
 }
 
 function jobFor(content: Buffer): BatchQueuePayload {
   return { batchId: 'batch-1', contentBase64: content.toString('base64') };
 }
 
+const analysisRepository = (): FakeAnalysisRepository => new FakeAnalysisRepository();
+
 describe('processBatchJob', () => {
   it('persists normalized logs and stable deployment events with separate stats', async () => {
     const repository = new FakeBatchRepository(validJsonl, [marker]);
     const eventRepository = new FakeLogEventRepository();
 
-    await processBatchJob(jobFor(validJsonl), repository, eventRepository);
+    const analysis = analysisRepository();
+    await processBatchJob(jobFor(validJsonl), repository, eventRepository, analysis);
 
     expect(repository.batch.status).toBe('completed');
     expect(repository.batch.stats).toEqual({
       totalLines: 1,
       acceptedEvents: 1,
       malformedRecords: 0,
+      errorGroups: 0,
       redactedFields: 0,
       deploymentMarkerCount: 1,
     });
@@ -141,6 +196,7 @@ describe('processBatchJob', () => {
       service: 'api',
     });
     expect(eventRepository.events.get('batch-1:d:0')).not.toHaveProperty('sourceLineStart');
+    expect(analysis.graph?.batchId).toBe('batch-1');
   });
 
   it('marks a batch partial when valid events and malformed rows coexist', async () => {
@@ -148,7 +204,7 @@ describe('processBatchJob', () => {
     const repository = new FakeBatchRepository(content);
     const eventRepository = new FakeLogEventRepository();
 
-    await processBatchJob(jobFor(content), repository, eventRepository);
+    await processBatchJob(jobFor(content), repository, eventRepository, analysisRepository());
 
     expect(repository.batch.status).toBe('partial');
     expect(repository.batch.stats).toMatchObject({
@@ -164,7 +220,7 @@ describe('processBatchJob', () => {
     const repository = new FakeBatchRepository(content);
     const eventRepository = new FakeLogEventRepository();
 
-    await processBatchJob(jobFor(content), repository, eventRepository);
+    await processBatchJob(jobFor(content), repository, eventRepository, analysisRepository());
 
     expect(repository.batch.status).toBe('failed');
     expect(repository.batch.errorCode).toBe('NO_VALID_EVENTS');
@@ -177,19 +233,20 @@ describe('processBatchJob', () => {
     const eventRepository = new FakeLogEventRepository();
     eventRepository.failAfterWriteOnce = true;
 
-    await expect(processBatchJob(jobFor(validJsonl), repository, eventRepository)).rejects.toThrow(
+    const analysis = analysisRepository();
+    await expect(processBatchJob(jobFor(validJsonl), repository, eventRepository, analysis)).rejects.toThrow(
       'simulated interruption after upsert',
     );
     expect(repository.batch.status).toBe('parsing');
     expect(eventRepository.events.size).toBe(1);
     expect(repository.processingResultCalls).toBe(0);
 
-    await processBatchJob(jobFor(validJsonl), repository, eventRepository);
+    await processBatchJob(jobFor(validJsonl), repository, eventRepository, analysis);
 
     expect(repository.batch.status).toBe('completed');
     expect(eventRepository.events.size).toBe(1);
     expect(eventRepository.upsertCalls).toBe(2);
-    expect(repository.processingResultCalls).toBe(1);
+    expect(repository.processingResultCalls).toBe(2);
   });
 
   it('persists only sanitized event text', async () => {
@@ -197,7 +254,7 @@ describe('processBatchJob', () => {
     const repository = new FakeBatchRepository(secrets);
     const eventRepository = new FakeLogEventRepository();
 
-    await processBatchJob(jobFor(secrets), repository, eventRepository);
+    await processBatchJob(jobFor(secrets), repository, eventRepository, analysisRepository());
 
     const persisted = JSON.stringify([...eventRepository.events.values()]);
     for (const secret of [
@@ -225,7 +282,7 @@ describe('processBatchJob', () => {
     repository.batch.deploymentMarkerRedactedFields = 2;
     const eventRepository = new FakeLogEventRepository();
 
-    await processBatchJob(jobFor(validJsonl), repository, eventRepository);
+    await processBatchJob(jobFor(validJsonl), repository, eventRepository, analysisRepository());
 
     expect(repository.batch.stats.redactedFields).toBe(2);
   });

@@ -39,14 +39,16 @@ const logEventSchema = new Schema<LogEventFields>(
     exceptionType: { type: String },
     exceptionMessage: { type: String },
     stackFrames: { type: [stackFrameSchema], default: [] },
+    fingerprint: { type: String },
+    fingerprintVersion: { type: String },
   },
   { strict: 'throw' },
 );
 
-logEventSchema.index(
-  { batchId: 1, eventKey: 1 },
-  { unique: true, name: 'unique_batch_event_key' },
-);
+logEventSchema.index({ batchId: 1, eventKey: 1 }, { unique: true, name: 'unique_batch_event_key' });
+logEventSchema.index({ batchId: 1, timestamp: 1 }, { name: 'batch_timestamp' });
+logEventSchema.index({ batchId: 1, fingerprint: 1, timestamp: 1 }, { name: 'batch_fingerprint_timestamp' });
+logEventSchema.index({ batchId: 1, traceId: 1 }, { name: 'batch_trace' });
 
 export const LogEventModel = mongoose.model<LogEventFields>('LogEvent', logEventSchema);
 

@@ -1,0 +1,9 @@
+2026-12-15T10:03:12.100Z ERROR [payment-service] PaymentRepository - Database connection refused for request req-1001
+    at PaymentRepository.connect(PaymentRepository.java:84)
+    at PaymentHandler.process(PaymentHandler.java:42)
+2026-12-15T10:03:12.140Z ERROR [checkout-gateway] GatewayClient - Payment dependency returned 503
+    at GatewayClient.callPayment(GatewayClient.java:51)
+2026-12-15T10:03:20.000Z ERROR [payment-service] PaymentRepository - Database connection refused for request req-1002
+    at PaymentRepository.connect(PaymentRepository.java:84)
+    at PaymentHandler.process(PaymentHandler.java:42)
+2026-12-15T10:04:10.000Z INFO [payment-service] PaymentRepository - Database connection recovered

@@ -69,9 +69,7 @@ function parseMetadata(fields: MultipartFields) {
 }
 
 function extensionMatchesParser(extension: string, parserType: 'jsonl' | 'plaintext'): boolean {
-  return parserType === 'jsonl'
-    ? jsonlExtensions.has(extension)
-    : plaintextExtensions.has(extension);
+  return parserType === 'jsonl' ? jsonlExtensions.has(extension) : plaintextExtensions.has(extension);
 }
 
 export function createBatchesRouter(service: BatchUploadService): Router {
@@ -112,10 +110,7 @@ export function createBatchesRouter(service: BatchUploadService): Router {
     },
   });
 
-  const handleUpload: RequestHandler<Record<string, string>, unknown, MultipartFields> = async (
-    request,
-    response,
-  ) => {
+  const handleUpload: RequestHandler<Record<string, string>, unknown, MultipartFields> = async (request, response) => {
     if (!request.file) {
       throw new AppError(400, 'FILE_REQUIRED', 'A file is required.');
     }

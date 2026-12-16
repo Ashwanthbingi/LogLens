@@ -45,6 +45,7 @@ export function createBatchUploadService(dependencies: {
           totalLines: 0,
           acceptedEvents: 0,
           malformedRecords: 0,
+          errorGroups: 0,
           redactedFields: 0,
           deploymentMarkerCount: sanitizedMarkers.markers.length,
         },

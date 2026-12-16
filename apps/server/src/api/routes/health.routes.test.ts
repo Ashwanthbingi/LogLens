@@ -12,7 +12,10 @@ function createTestApp(mongo: () => Promise<void>, redis: () => Promise<void>) {
 
 describe('GET /api/health', () => {
   it('returns a healthy response when both dependencies are up', async () => {
-    const app = createTestApp(async () => undefined, async () => undefined);
+    const app = createTestApp(
+      async () => undefined,
+      async () => undefined,
+    );
 
     const response = await request(app).get('/api/health');
 
@@ -35,7 +38,10 @@ describe('GET /api/health', () => {
   });
 
   it('reports Redis down without marking MongoDB down', async () => {
-    const app = createTestApp(async () => undefined, async () => Promise.reject(new Error('private redis details')));
+    const app = createTestApp(
+      async () => undefined,
+      async () => Promise.reject(new Error('private redis details')),
+    );
 
     const response = await request(app).get('/api/health');
 
@@ -44,7 +50,10 @@ describe('GET /api/health', () => {
   });
 
   it('treats a health check that exceeds its timeout as down', async () => {
-    const app = createTestApp(() => new Promise<void>(() => undefined), async () => undefined);
+    const app = createTestApp(
+      () => new Promise<void>(() => undefined),
+      async () => undefined,
+    );
 
     const response = await request(app).get('/api/health');
 
@@ -53,7 +62,10 @@ describe('GET /api/health', () => {
   });
 
   it('returns a safe not-found error', async () => {
-    const app = createTestApp(async () => undefined, async () => undefined);
+    const app = createTestApp(
+      async () => undefined,
+      async () => undefined,
+    );
 
     const response = await request(app).get('/api/missing');
 
@@ -70,7 +82,10 @@ describe('GET /api/health', () => {
   });
 
   it('does not expose malformed request parser errors', async () => {
-    const app = createTestApp(async () => undefined, async () => undefined);
+    const app = createTestApp(
+      async () => undefined,
+      async () => undefined,
+    );
 
     const response = await request(app).post('/api/health').set('Content-Type', 'application/json').send('{');
 

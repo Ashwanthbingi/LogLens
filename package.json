@@ -11,17 +11,30 @@
     "packages/*"
   ],
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "npm run build --workspace=@loglens/contracts && concurrently -k -n api,worker,client \"npm run dev --workspace=@loglens/server\" \"npm run dev:worker --workspace=@loglens/server\" \"npm run dev --workspace=@loglens/client\"",
+    "dev:infra": "docker compose up -d mongo redis",
+    "build": "npm run build --workspace=@loglens/server && npm run build --workspace=@loglens/client",
+    "lint": "npm run lint --workspace=@loglens/client && eslint apps/server packages/contracts e2e playwright.config.ts",
+    "format:check": "prettier --check \"apps/**/*.{ts,tsx,js,jsx,mjs,cjs,json,css,html,yml,yaml,md}\" \"packages/**/*.{ts,tsx,js,cjs,mjs,json,yml,yaml,md}\" \"e2e/**/*.{ts,tsx,js,jsx,json}\" \"docs/**/*.md\" \"samples/**/*.md\" \"*.{json,js,cjs,mjs,ts,tsx,md,yml,yaml}\" .prettierrc.json",
+    "typecheck": "npm run typecheck --workspace=@loglens/contracts && npm run typecheck --workspace=@loglens/server && npm run typecheck --workspace=@loglens/client",
+    "test:server": "npm run test --workspace=@loglens/server",
+    "test:client": "npm run test --workspace=@loglens/client",
+    "test": "npm run test:server && npm run test:client",
+    "test:e2e": "playwright test",
+    "test:integration": "npm run test:integration --workspace=@loglens/server"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "description": "",
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
     "concurrently": "^10.1.0",
     "eslint": "^10.17.0",
+    "globals": "^17.15.0",
     "prettier": "^3.10.3",
-    "typescript": "^7.0.2"
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0"
   }
 }

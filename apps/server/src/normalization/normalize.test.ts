@@ -70,9 +70,7 @@ describe('normalization', () => {
     );
 
     expect(result.redacted).toBe(true);
-    expect(result.value).toBe(
-      '[REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]',
-    );
+    expect(result.value).toBe('[REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED] [REDACTED]');
   });
 
   it('sanitizes message, exception text and stack lines before event persistence', () => {

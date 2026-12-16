@@ -32,6 +32,8 @@ export const LogEventSchema = z
     exceptionType: z.string().optional(),
     exceptionMessage: z.string().optional(),
     stackFrames: z.array(StackFrameSchema),
+    fingerprint: z.string().optional(),
+    fingerprintVersion: z.string().optional(),
   })
   .strict();
 

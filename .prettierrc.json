@@ -1,0 +1,14 @@
+{
+  "singleQuote": true,
+  "semi": false,
+  "endOfLine": "auto",
+  "printWidth": 120,
+  "overrides": [
+    {
+      "files": ["apps/server/**/*.ts", "packages/contracts/**/*.ts"],
+      "options": {
+        "semi": true
+      }
+    }
+  ]
+}

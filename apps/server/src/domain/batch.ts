@@ -4,6 +4,7 @@ export interface BatchStats {
   totalLines: number;
   acceptedEvents: number;
   malformedRecords: number;
+  errorGroups: number;
   redactedFields: number;
   deploymentMarkerCount: number;
 }
@@ -23,6 +24,7 @@ export interface BatchRecord {
   deploymentMarkerRedactedFields: number;
   stats: BatchStats;
   diagnostics: BatchDiagnostic[];
+  createdAt?: Date;
   errorCode?: string;
 }
 

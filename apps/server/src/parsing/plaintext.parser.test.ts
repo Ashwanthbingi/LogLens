@@ -16,11 +16,9 @@ describe('parsePlaintext', () => {
       sourceRecordIndex: 1,
       sourceLineStart: 1,
       sourceLineEnd: 3,
-      message: 'request failed\n  java.lang.IllegalStateException: bad request\n\tat com.loglens.Api.handle(Api.java:84)',
-      stackLines: [
-        'java.lang.IllegalStateException: bad request',
-        'at com.loglens.Api.handle(Api.java:84)',
-      ],
+      message:
+        'request failed\n  java.lang.IllegalStateException: bad request\n\tat com.loglens.Api.handle(Api.java:84)',
+      stackLines: ['java.lang.IllegalStateException: bad request', 'at com.loglens.Api.handle(Api.java:84)'],
     });
     expect(result.acceptedEvents[1]?.sourceLineStart).toBe(5);
   });

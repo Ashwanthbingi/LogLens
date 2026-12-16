@@ -34,6 +34,7 @@ const batchSchema = new Schema<BatchFields>(
       totalLines: { type: Number, required: true, default: 0 },
       acceptedEvents: { type: Number, required: true, default: 0 },
       malformedRecords: { type: Number, required: true, default: 0 },
+      errorGroups: { type: Number, required: true, default: 0 },
       redactedFields: { type: Number, required: true, default: 0 },
       deploymentMarkerCount: { type: Number, required: true, default: 0 },
     },

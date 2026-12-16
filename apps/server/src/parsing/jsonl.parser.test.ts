@@ -39,13 +39,9 @@ describe('parseJsonl', () => {
   });
 
   it('retains camel-case trace ID aliases', () => {
-    const result = parseJsonl(
-      Buffer.from('{"message":"job complete","traceId":"trace-camel","spanId":"span-camel"}'),
-    );
+    const result = parseJsonl(Buffer.from('{"message":"job complete","traceId":"trace-camel","spanId":"span-camel"}'));
 
-    expect(result.acceptedEvents).toMatchObject([
-      { traceId: 'trace-camel', spanId: 'span-camel' },
-    ]);
+    expect(result.acceptedEvents).toMatchObject([{ traceId: 'trace-camel', spanId: 'span-camel' }]);
   });
 
   it('counts invalid JSON, non-object records and invalid field shapes', () => {
@@ -61,9 +57,7 @@ describe('parseJsonl', () => {
   });
 
   it('skips blank lines while preserving physical line numbers', () => {
-    const result = parseJsonl(
-      Buffer.from('\n{"message":"first"}\n\n{"message":"second"}\n'),
-    );
+    const result = parseJsonl(Buffer.from('\n{"message":"first"}\n\n{"message":"second"}\n'));
 
     expect(result.totalLines).toBe(4);
     expect(result.acceptedEvents.map(({ sourceRecordIndex }) => sourceRecordIndex)).toEqual([2, 4]);

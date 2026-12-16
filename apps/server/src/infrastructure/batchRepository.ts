@@ -24,6 +24,7 @@ function toBatchRecord(document: HydratedDocument<BatchFields>): BatchRecord {
       totalLines: stats?.totalLines ?? 0,
       acceptedEvents: stats?.acceptedEvents ?? 0,
       malformedRecords: stats?.malformedRecords ?? 0,
+      errorGroups: stats?.errorGroups ?? 0,
       redactedFields: stats?.redactedFields ?? 0,
       deploymentMarkerCount: stats?.deploymentMarkerCount ?? 0,
     },
@@ -31,6 +32,7 @@ function toBatchRecord(document: HydratedDocument<BatchFields>): BatchRecord {
       sourceLine: diagnostic.sourceLine,
       code: diagnostic.code,
     })),
+    createdAt: document.createdAt,
     ...(document.errorCode === undefined ? {} : { errorCode: document.errorCode }),
   };
 }
@@ -48,6 +50,16 @@ export class MongoBatchRepository implements BatchRepository {
   async findById(batchId: string): Promise<BatchRecord | null> {
     const document = await BatchModel.findById(batchId).exec();
     return document ? toBatchRecord(document) : null;
+  }
+
+  async listRecent(limit: number): Promise<BatchRecord[]> {
+    const records = await BatchModel.find().sort({ createdAt: -1, _id: 1 }).limit(limit).exec();
+    return records.map(toBatchRecord);
+  }
+
+  async deleteById(batchId: string): Promise<boolean> {
+    const result = await BatchModel.deleteOne({ _id: batchId }).exec();
+    return result.deletedCount > 0;
   }
 
   async transitionStatus(
@@ -68,20 +80,16 @@ export class MongoBatchRepository implements BatchRepository {
     const updated = await BatchModel.findOneAndUpdate(
       { _id: batchId, status: expectedFrom },
       { $set: fields },
-      { new: true },
+      { returnDocument: 'after' },
     ).exec();
     return updated !== null;
   }
 
-  async setProcessingResult(
-    batchId: string,
-    stats: BatchStats,
-    diagnostics: BatchDiagnostic[],
-  ): Promise<boolean> {
+  async setProcessingResult(batchId: string, stats: BatchStats, diagnostics: BatchDiagnostic[]): Promise<boolean> {
     const updated = await BatchModel.findOneAndUpdate(
-      { _id: batchId, status: 'parsing' },
+      { _id: batchId, status: { $in: ['parsing', 'correlating'] } },
       { $set: { stats, diagnostics } },
-      { new: true },
+      { returnDocument: 'after' },
     ).exec();
     return updated !== null;
   }

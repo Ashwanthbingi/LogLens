@@ -1,0 +1,9 @@
+{"timestamp":"2026-12-15T10:00:10.000Z","level":"INFO","service":"payment-service","message":"Payment service started","trace_id":"trace-start-001"}
+{"timestamp":"2026-12-15T10:01:00.000Z","level":"INFO","service":"payment-service","message":"Database connection pool healthy"}
+{"timestamp":"2026-12-15T10:03:12.100Z","level":"ERROR","service":"payment-service","message":"Database connection refused for request req-1001","exception":"ConnectionRefusedError","trace_id":"trace-pay-1001","span_id":"span-pay-1","stack":["PaymentRepository.connect(PaymentRepository.java:84)","PaymentHandler.process(PaymentHandler.java:42)"]}
+{"timestamp":"2026-12-15T10:03:12.140Z","level":"ERROR","service":"checkout-gateway","message":"Payment dependency returned 503","exception":"UpstreamServiceException","trace_id":"trace-pay-1001","span_id":"span-gateway-1","parent_span_id":"span-pay-1"}
+{"timestamp":"2026-12-15T10:03:20.000Z","level":"ERROR","service":"payment-service","message":"Database connection refused for request req-1002","exception":"ConnectionRefusedError","trace_id":"trace-pay-1002","span_id":"span-pay-2","stack":["PaymentRepository.connect(PaymentRepository.java:84)","PaymentHandler.process(PaymentHandler.java:42)"]}
+{"timestamp":"2026-12-15T10:03:35.000Z","level":"WARN","service":"payment-service","message":"Database connection retry scheduled","trace_id":"trace-pay-1002"}
+{"timestamp":"2026-12-15T09:55:10.000Z","level":"ERROR","service":"payment-service","message":"Database connection refused for maintenance probe","exception":"ConnectionRefusedError","trace_id":"trace-before-001","stack":["PaymentRepository.connect(PaymentRepository.java:84)"]}
+{"timestamp":"2026-12-15T10:04:10.000Z","level":"INFO","service":"payment-service","message":"Database connection recovered"}
+{"timestamp":"2026-12-15T10:04:20.000Z","level":"INFO","service":"checkout-gateway","message":"Payment request completed","trace_id":"trace-pay-1003"}

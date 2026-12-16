@@ -10,20 +10,34 @@ import { BullBatchQueue } from './infrastructure/batchQueue.js';
 import { ensureBatchIndexes } from './infrastructure/batchModel.js';
 import { MongoBatchRepository } from './infrastructure/batchRepository.js';
 import { ensureLogEventIndexes } from './infrastructure/logEventModel.js';
-
+import { ensureAnalysisIndexes } from './infrastructure/analysisModel.js';
+import { MongoAnalysisRepository } from './infrastructure/analysisRepository.js';
+import { MongoLogEventRepository } from './infrastructure/logEventRepository.js';
+import { createBatchReadService } from './application/batches/readBatch.js';
+import { createInvestigationService } from './application/investigation/investigationService.js';
+import { MongoIncidentRepository } from './infrastructure/investigationRepository.js';
+import { ensureInvestigationIndexes } from './infrastructure/investigationModel.js';
+import { BullInvestigationQueue } from './infrastructure/investigationQueue.js';
 async function startServer(): Promise<void> {
   const config = loadConfig();
   const logger = createLogger(config.logLevel);
   const redis = createRedisClient(config.redisUrl);
   let batchQueue: BullBatchQueue | undefined;
+  let investigationQueue: BullInvestigationQueue | undefined;
   let server: Server | undefined;
 
   try {
     await connectMongo(config.mongoUrl);
     await ensureBatchIndexes();
     await ensureLogEventIndexes();
+    await ensureAnalysisIndexes();
+    await ensureInvestigationIndexes();
     const repository = new MongoBatchRepository();
+    const analysisRepository = new MongoAnalysisRepository();
+    const logEventRepository = new MongoLogEventRepository();
     batchQueue = new BullBatchQueue(config.redisUrl);
+    investigationQueue = new BullInvestigationQueue(config.redisUrl);
+    const incidentRepository = new MongoIncidentRepository();
     const app = buildApp({
       corsOrigin: config.corsOrigin,
       logger,
@@ -35,6 +49,18 @@ async function startServer(): Promise<void> {
         repository,
         queue: batchQueue,
         logger,
+      }),
+      batchReadService: createBatchReadService({
+        batches: repository,
+        events: logEventRepository,
+        analysis: analysisRepository,
+        deleteIncidentData: (batchId) => incidentRepository.deleteForBatch(batchId),
+      }),
+      investigationService: createInvestigationService({
+        batches: repository,
+        incidents: incidentRepository,
+        analysis: analysisRepository,
+        queue: investigationQueue,
       }),
     });
 
@@ -53,10 +79,13 @@ async function startServer(): Promise<void> {
         if (batchQueue) {
           shutdownTasks.push(batchQueue.close());
         }
+        if (investigationQueue) {
+          shutdownTasks.push(investigationQueue.close());
+        }
         void Promise.all(shutdownTasks).catch((shutdownError: unknown) => {
-            logger.error({ err: shutdownError }, 'Dependency shutdown failed');
-            process.exitCode = 1;
-          });
+          logger.error({ err: shutdownError }, 'Dependency shutdown failed');
+          process.exitCode = 1;
+        });
       });
     };
 
@@ -70,6 +99,9 @@ async function startServer(): Promise<void> {
     const cleanupTasks = [disconnectMongo(), disconnectRedis(redis)];
     if (batchQueue) {
       cleanupTasks.push(batchQueue.close());
+    }
+    if (investigationQueue) {
+      cleanupTasks.push(investigationQueue.close());
     }
     await Promise.allSettled(cleanupTasks);
     process.exitCode = 1;

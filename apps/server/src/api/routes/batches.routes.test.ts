@@ -8,6 +8,7 @@ import { processBatchJob } from '../../application/batches/processBatch.js';
 import type { BatchDiagnostic, BatchRecord, BatchStats, NewBatchRecord } from '../../domain/batch.js';
 import { canTransitionBatchStatus } from '../../domain/batchStatus.js';
 import type {
+  AnalysisRepositoryPort,
   BatchQueuePayload,
   BatchQueuePort,
   BatchRepository,
@@ -46,6 +47,16 @@ class FakeBatchRepository implements BatchRepository {
   async findById(batchId: string): Promise<BatchRecord | null> {
     return this.byId.get(batchId) ?? null;
   }
+  async listRecent(): Promise<BatchRecord[]> {
+    return [...this.byId.values()];
+  }
+  async deleteById(batchId: string): Promise<boolean> {
+    const batch = this.byId.get(batchId);
+    if (!batch) return false;
+    this.byId.delete(batchId);
+    this.byHash.delete(batch.contentHash);
+    return true;
+  }
 
   async transitionStatus(
     batchId: string,
@@ -64,19 +75,30 @@ class FakeBatchRepository implements BatchRepository {
     return true;
   }
 
-  async setProcessingResult(
-    batchId: string,
-    stats: BatchStats,
-    diagnostics: BatchDiagnostic[],
-  ): Promise<boolean> {
+  async setProcessingResult(batchId: string, stats: BatchStats, diagnostics: BatchDiagnostic[]): Promise<boolean> {
     const batch = this.byId.get(batchId);
-    if (!batch || batch.status !== 'parsing') {
+    if (!batch || (batch.status !== 'parsing' && batch.status !== 'correlating')) {
       return false;
     }
     batch.stats = stats;
     batch.diagnostics = diagnostics;
     return true;
   }
+}
+
+class FakeAnalysisRepository implements AnalysisRepositoryPort {
+  async replaceGroups(): Promise<void> {}
+  async listGroups(): Promise<[]> {
+    return [];
+  }
+  async findGroup(): Promise<null> {
+    return null;
+  }
+  async saveGraph(): Promise<void> {}
+  async findGraph(): Promise<null> {
+    return null;
+  }
+  async deleteForBatch(): Promise<void> {}
 }
 
 class FakeLogEventRepository implements LogEventRepository {
@@ -86,6 +108,18 @@ class FakeLogEventRepository implements LogEventRepository {
     for (const event of events) {
       this.events.set(event.eventKey, event);
     }
+  }
+  async listForBatch(batchId: string): Promise<LogEvent[]> {
+    return [...this.events.values()].filter((event) => event.batchId === batchId);
+  }
+  async findPage(): Promise<LogEvent[]> {
+    return [];
+  }
+  async countForBatch(): Promise<number> {
+    return this.events.size;
+  }
+  async deleteForBatch(batchId: string): Promise<void> {
+    for (const [key, event] of this.events) if (event.batchId === batchId) this.events.delete(key);
   }
 }
 
@@ -118,10 +152,7 @@ function createTestApp() {
 }
 
 function upload(app: Express, content = jsonl, filename = 'tiny.jsonl', parserType: ParserType = 'jsonl') {
-  return request(app)
-    .post('/api/batches')
-    .field('parserType', parserType)
-    .attach('file', content, filename);
+  return request(app).post('/api/batches').field('parserType', parserType).attach('file', content, filename);
 }
 
 function expectSafeError(response: Response, status: number, code: string): void {
@@ -141,8 +172,7 @@ describe('POST /api/batches', () => {
   it('creates and queues a valid upload', async () => {
     const { app, queue } = createTestApp();
 
-    const response = await upload(app)
-      .field('deploymentMarkers', JSON.stringify(validMarkers));
+    const response = await upload(app).field('deploymentMarkers', JSON.stringify(validMarkers));
 
     expect(response.status).toBe(202);
     expect(response.body).toEqual({
@@ -150,9 +180,7 @@ describe('POST /api/batches', () => {
       status: 'queued',
       duplicate: false,
     });
-    expect(queue.jobs).toEqual([
-      { batchId: 'batch-1', contentBase64: jsonl.toString('base64') },
-    ]);
+    expect(queue.jobs).toEqual([{ batchId: 'batch-1', contentBase64: jsonl.toString('base64') }]);
   });
 
   it('returns the original batch as a duplicate without enqueuing again', async () => {
@@ -373,8 +401,9 @@ describe('POST /api/batches', () => {
     if (!job) {
       throw new Error('Expected the batch upload to enqueue a job.');
     }
-    await processBatchJob(job, repository, eventRepository);
-    await processBatchJob(job, repository, eventRepository);
+    const analysis = new FakeAnalysisRepository();
+    await processBatchJob(job, repository, eventRepository, analysis);
+    await processBatchJob(job, repository, eventRepository, analysis);
 
     expect((await repository.findById(job.batchId))?.status).toBe('completed');
     expect(eventRepository.events.size).toBe(1);
@@ -394,7 +423,7 @@ describe('POST /api/batches', () => {
     batch.status = 'failed';
     const transitionStatus = vi.spyOn(repository, 'transitionStatus');
 
-    await processBatchJob(job, repository, new FakeLogEventRepository());
+    await processBatchJob(job, repository, new FakeLogEventRepository(), new FakeAnalysisRepository());
 
     expect((await repository.findById(job.batchId))?.status).toBe('failed');
     expect(transitionStatus).not.toHaveBeenCalled();
