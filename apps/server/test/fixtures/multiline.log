@@ -1,0 +1,5 @@
+2026-12-16T09:00:00Z INFO [api] LogLens.Api - request failed
+  java.lang.IllegalStateException: bad request
+	at com.loglens.Api.handle(Api.java:84)
+
+2026-12-16T09:01:00Z INFO [api] LogLens.Api - next request

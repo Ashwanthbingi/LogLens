@@ -1,0 +1,1 @@
+{"time":"2026-12-16T09:01:00+05:30","severity":"WARNING","app":"worker","logger":"LogLens.Worker","msg":"job complete","trace_id":"trace-123","span_id":"span-456","exception":"java.lang.IllegalStateException","stack":["at com.loglens.Worker.run(Worker.java:84)"]}

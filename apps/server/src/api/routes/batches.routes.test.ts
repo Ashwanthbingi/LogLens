@@ -1,13 +1,18 @@
-import type { BatchStatus, DeploymentMarker, ParserType } from '@loglens/contracts';
+import type { BatchStatus, DeploymentMarker, LogEvent, ParserType } from '@loglens/contracts';
 import type { Express } from 'express';
 import request, { type Response } from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../app.js';
 import { createBatchUploadService } from '../../application/batches/uploadBatch.js';
 import { processBatchJob } from '../../application/batches/processBatch.js';
-import type { BatchRecord, NewBatchRecord } from '../../domain/batch.js';
+import type { BatchDiagnostic, BatchRecord, BatchStats, NewBatchRecord } from '../../domain/batch.js';
 import { canTransitionBatchStatus } from '../../domain/batchStatus.js';
-import type { BatchQueuePayload, BatchQueuePort, BatchRepository } from '../../application/batches/batchPorts.js';
+import type {
+  BatchQueuePayload,
+  BatchQueuePort,
+  BatchRepository,
+  LogEventRepository,
+} from '../../application/batches/batchPorts.js';
 
 const jsonl = Buffer.from('{"timestamp":"2026-12-16T09:00:00Z","message":"started"}\n');
 const validMarkers: DeploymentMarker[] = [
@@ -57,6 +62,30 @@ class FakeBatchRepository implements BatchRepository {
       batch.errorCode = errorCode;
     }
     return true;
+  }
+
+  async setProcessingResult(
+    batchId: string,
+    stats: BatchStats,
+    diagnostics: BatchDiagnostic[],
+  ): Promise<boolean> {
+    const batch = this.byId.get(batchId);
+    if (!batch || batch.status !== 'parsing') {
+      return false;
+    }
+    batch.stats = stats;
+    batch.diagnostics = diagnostics;
+    return true;
+  }
+}
+
+class FakeLogEventRepository implements LogEventRepository {
+  readonly events = new Map<string, LogEvent>();
+
+  async upsertMany(events: readonly LogEvent[]): Promise<void> {
+    for (const event of events) {
+      this.events.set(event.eventKey, event);
+    }
   }
 }
 
@@ -187,6 +216,34 @@ describe('POST /api/batches', () => {
     expectSafeError(response, 400, 'INVALID_DEPLOYMENT_MARKERS');
   });
 
+  it('redacts deployment marker fields before storing the batch', async () => {
+    const { app, repository } = createTestApp();
+    const markers = [
+      {
+        service: 'api',
+        version: 'sk-test-secret',
+        deployedAt: '2026-12-16T09:00:00Z',
+        note: 'owner=person@example.test',
+      },
+    ];
+
+    const response = await upload(app).field('deploymentMarkers', JSON.stringify(markers));
+
+    expect(response.status).toBe(202);
+    expect([...repository.byId.values()][0]).toMatchObject({
+      deploymentMarkers: [
+        {
+          service: 'api',
+          version: '[REDACTED]',
+          note: 'owner=[REDACTED]',
+        },
+      ],
+      deploymentMarkerRedactedFields: 2,
+    });
+    expect(JSON.stringify([...repository.byId.values()])).not.toContain('sk-test-secret');
+    expect(JSON.stringify([...repository.byId.values()])).not.toContain('person@example.test');
+  });
+
   it('marks a newly created batch failed and returns 503 when enqueueing fails', async () => {
     const { app, queue, repository } = createTestApp();
     queue.fail = true;
@@ -308,17 +365,38 @@ describe('POST /api/batches', () => {
     expectSafeError(response, 415, 'UNSUPPORTED_FILE_TYPE');
   });
 
-  it('leaves a valid batch in parsing after repeated delivery', async () => {
+  it('processes a batch and does not duplicate events on repeated delivery', async () => {
+    const { app, queue, repository } = createTestApp();
+    const eventRepository = new FakeLogEventRepository();
+    await upload(app);
+    const job = queue.jobs[0];
+    if (!job) {
+      throw new Error('Expected the batch upload to enqueue a job.');
+    }
+    await processBatchJob(job, repository, eventRepository);
+    await processBatchJob(job, repository, eventRepository);
+
+    expect((await repository.findById(job.batchId))?.status).toBe('completed');
+    expect(eventRepository.events.size).toBe(1);
+  });
+
+  it('does not transition a terminal batch again', async () => {
     const { app, queue, repository } = createTestApp();
     await upload(app);
     const job = queue.jobs[0];
     if (!job) {
       throw new Error('Expected the batch upload to enqueue a job.');
     }
+    const batch = repository.byId.get(job.batchId);
+    if (!batch) {
+      throw new Error('Expected the batch record to exist.');
+    }
+    batch.status = 'failed';
+    const transitionStatus = vi.spyOn(repository, 'transitionStatus');
 
-    await processBatchJob(job, repository);
-    await processBatchJob(job, repository);
+    await processBatchJob(job, repository, new FakeLogEventRepository());
 
-    expect((await repository.findById(job.batchId))?.status).toBe('parsing');
+    expect((await repository.findById(job.batchId))?.status).toBe('failed');
+    expect(transitionStatus).not.toHaveBeenCalled();
   });
 });

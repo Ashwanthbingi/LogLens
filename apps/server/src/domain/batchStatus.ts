@@ -2,7 +2,7 @@ import type { BatchStatus } from '@loglens/contracts';
 
 const allowedTransitions: Record<BatchStatus, readonly BatchStatus[]> = {
   queued: ['parsing', 'failed'],
-  parsing: ['completed', 'failed'],
+  parsing: ['completed', 'partial', 'failed'],
   correlating: ['completed', 'partial', 'failed'],
   completed: [],
   partial: [],

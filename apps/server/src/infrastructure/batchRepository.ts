@@ -1,21 +1,35 @@
 import type { BatchRecord, NewBatchRecord } from '../domain/batch.js';
+import type { BatchDiagnostic, BatchStats } from '../domain/batch.js';
 import { canTransitionBatchStatus } from '../domain/batchStatus.js';
 import type { BatchRepository } from '../application/batches/batchPorts.js';
 import { BatchModel, type BatchFields } from './batchModel.js';
 import type { HydratedDocument } from 'mongoose';
 
 function toBatchRecord(document: HydratedDocument<BatchFields>): BatchRecord {
+  const stats = document.stats;
   return {
     batchId: document._id.toString(),
     contentHash: document.contentHash,
     parserType: document.parserType,
     status: document.status,
     byteLength: document.byteLength,
-    deploymentMarkers: document.deploymentMarkers.map((marker) => ({
+    deploymentMarkers: (document.deploymentMarkers ?? []).map((marker) => ({
       service: marker.service,
       version: marker.version,
       deployedAt: marker.deployedAt,
       ...(marker.note === undefined ? {} : { note: marker.note }),
+    })),
+    deploymentMarkerRedactedFields: document.deploymentMarkerRedactedFields ?? 0,
+    stats: {
+      totalLines: stats?.totalLines ?? 0,
+      acceptedEvents: stats?.acceptedEvents ?? 0,
+      malformedRecords: stats?.malformedRecords ?? 0,
+      redactedFields: stats?.redactedFields ?? 0,
+      deploymentMarkerCount: stats?.deploymentMarkerCount ?? 0,
+    },
+    diagnostics: (document.diagnostics ?? []).map((diagnostic) => ({
+      sourceLine: diagnostic.sourceLine,
+      code: diagnostic.code,
     })),
     ...(document.errorCode === undefined ? {} : { errorCode: document.errorCode }),
   };
@@ -54,6 +68,19 @@ export class MongoBatchRepository implements BatchRepository {
     const updated = await BatchModel.findOneAndUpdate(
       { _id: batchId, status: expectedFrom },
       { $set: fields },
+      { new: true },
+    ).exec();
+    return updated !== null;
+  }
+
+  async setProcessingResult(
+    batchId: string,
+    stats: BatchStats,
+    diagnostics: BatchDiagnostic[],
+  ): Promise<boolean> {
+    const updated = await BatchModel.findOneAndUpdate(
+      { _id: batchId, status: 'parsing' },
+      { $set: { stats, diagnostics } },
       { new: true },
     ).exec();
     return updated !== null;

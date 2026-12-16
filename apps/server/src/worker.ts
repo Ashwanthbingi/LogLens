@@ -7,6 +7,8 @@ import { loadConfig } from './infrastructure/config.js';
 import { createLogger } from './infrastructure/logger.js';
 import { connectMongo, disconnectMongo } from './infrastructure/mongo.js';
 import { createBatchWorker } from './infrastructure/batchWorker.js';
+import { ensureLogEventIndexes } from './infrastructure/logEventModel.js';
+import { MongoLogEventRepository } from './infrastructure/logEventRepository.js';
 
 async function startBatchWorker(): Promise<void> {
   const config = loadConfig();
@@ -16,7 +18,13 @@ async function startBatchWorker(): Promise<void> {
   try {
     await connectMongo(config.mongoUrl);
     await ensureBatchIndexes();
-    worker = createBatchWorker(config.redisUrl, new MongoBatchRepository(), logger);
+    await ensureLogEventIndexes();
+    worker = createBatchWorker(
+      config.redisUrl,
+      new MongoBatchRepository(),
+      new MongoLogEventRepository(),
+      logger,
+    );
     logger.info({}, 'LogLens batch worker started');
 
     const shutdown = (): void => {

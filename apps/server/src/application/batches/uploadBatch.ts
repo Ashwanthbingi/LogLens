@@ -8,6 +8,7 @@ import type { AppLogger } from '../../app.js';
 import { AppError } from '../../domain/appError.js';
 import { sha256 } from '../../domain/contentHash.js';
 import type { NewBatchRecord } from '../../domain/batch.js';
+import { sanitizeDeploymentMarkers } from '../../normalization/normalize.js';
 import type { BatchQueuePort, BatchRepository } from './batchPorts.js';
 
 export interface UploadBatchInput {
@@ -32,12 +33,22 @@ export function createBatchUploadService(dependencies: {
   return {
     async upload(input): Promise<BatchUploadResponse> {
       const contentHash = sha256(input.content);
+      const sanitizedMarkers = sanitizeDeploymentMarkers(input.deploymentMarkers);
       const newBatch: NewBatchRecord = {
         contentHash,
         parserType: input.parserType,
         status: 'queued',
         byteLength: input.content.length,
-        deploymentMarkers: input.deploymentMarkers,
+        deploymentMarkers: sanitizedMarkers.markers,
+        deploymentMarkerRedactedFields: sanitizedMarkers.redactedFields,
+        stats: {
+          totalLines: 0,
+          acceptedEvents: 0,
+          malformedRecords: 0,
+          redactedFields: 0,
+          deploymentMarkerCount: sanitizedMarkers.markers.length,
+        },
+        diagnostics: [],
       };
 
       let batch;

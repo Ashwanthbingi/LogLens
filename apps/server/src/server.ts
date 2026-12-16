@@ -9,6 +9,7 @@ import { checkRedis, createRedisClient, disconnectRedis } from './infrastructure
 import { BullBatchQueue } from './infrastructure/batchQueue.js';
 import { ensureBatchIndexes } from './infrastructure/batchModel.js';
 import { MongoBatchRepository } from './infrastructure/batchRepository.js';
+import { ensureLogEventIndexes } from './infrastructure/logEventModel.js';
 
 async function startServer(): Promise<void> {
   const config = loadConfig();
@@ -20,6 +21,7 @@ async function startServer(): Promise<void> {
   try {
     await connectMongo(config.mongoUrl);
     await ensureBatchIndexes();
+    await ensureLogEventIndexes();
     const repository = new MongoBatchRepository();
     batchQueue = new BullBatchQueue(config.redisUrl);
     const app = buildApp({

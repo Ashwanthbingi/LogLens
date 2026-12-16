@@ -1,5 +1,7 @@
 import type { ParserType } from '@loglens/contracts';
 
+export const MAX_LOG_LINE_BYTES = 16 * 1024;
+
 const timestampedLogHeader =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})\s+[A-Za-z][A-Za-z0-9_-]*\s+\[([^\]\r\n]+)\]\s+\S+\s+-\s+\S(?:.*)$/i;
 
@@ -45,6 +47,9 @@ export function validateBatchContent(parserType: ParserType, content: Buffer): v
   if (!firstLine) {
     throw new BatchContentValidationError();
   }
+  if (Buffer.byteLength(firstLine, 'utf8') > MAX_LOG_LINE_BYTES) {
+    throw new BatchContentValidationError();
+  }
 
   if (parserType === 'jsonl') {
     let value: unknown;
@@ -74,7 +79,7 @@ export function validateBatchContent(parserType: ParserType, content: Buffer): v
       Number(match[5]),
       Number(match[6]),
     ) ||
-    Number.isNaN(Date.parse(match[0].split(/\s+/)[0] ?? ''))
+    Number.isNaN(Date.parse(firstLine.split(/\s+/)[0] ?? ''))
   ) {
     throw new BatchContentValidationError();
   }

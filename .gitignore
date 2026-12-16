@@ -5,4 +5,6 @@ coverage/
 .env.*
 !.env.example
 *.log
+!apps/server/test/fixtures/multiline.log
+!apps/server/test/fixtures/orphan-continuation.log
 .DS_Store

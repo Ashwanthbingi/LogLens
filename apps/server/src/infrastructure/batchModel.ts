@@ -14,6 +14,14 @@ const deploymentMarkerSchema = new Schema<DeploymentMarker>(
   { _id: false, strict: 'throw' },
 );
 
+const diagnosticSchema = new Schema(
+  {
+    sourceLine: { type: Number, required: true },
+    code: { type: String, required: true },
+  },
+  { _id: false, strict: 'throw' },
+);
+
 const batchSchema = new Schema<BatchFields>(
   {
     contentHash: { type: String, required: true },
@@ -21,6 +29,15 @@ const batchSchema = new Schema<BatchFields>(
     status: { type: String, enum: BatchStatusSchema.options, required: true },
     byteLength: { type: Number, required: true },
     deploymentMarkers: { type: [deploymentMarkerSchema], default: [] },
+    deploymentMarkerRedactedFields: { type: Number, required: true, default: 0 },
+    stats: {
+      totalLines: { type: Number, required: true, default: 0 },
+      acceptedEvents: { type: Number, required: true, default: 0 },
+      malformedRecords: { type: Number, required: true, default: 0 },
+      redactedFields: { type: Number, required: true, default: 0 },
+      deploymentMarkerCount: { type: Number, required: true, default: 0 },
+    },
+    diagnostics: { type: [diagnosticSchema], default: [] },
     errorCode: { type: String },
   },
   { timestamps: true },

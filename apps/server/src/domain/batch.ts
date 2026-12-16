@@ -1,5 +1,18 @@
 import type { BatchStatus, DeploymentMarker, ParserType } from '@loglens/contracts';
 
+export interface BatchStats {
+  totalLines: number;
+  acceptedEvents: number;
+  malformedRecords: number;
+  redactedFields: number;
+  deploymentMarkerCount: number;
+}
+
+export interface BatchDiagnostic {
+  sourceLine: number;
+  code: string;
+}
+
 export interface BatchRecord {
   batchId: string;
   contentHash: string;
@@ -7,6 +20,9 @@ export interface BatchRecord {
   status: BatchStatus;
   byteLength: number;
   deploymentMarkers: DeploymentMarker[];
+  deploymentMarkerRedactedFields: number;
+  stats: BatchStats;
+  diagnostics: BatchDiagnostic[];
   errorCode?: string;
 }
 
