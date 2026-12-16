@@ -7,6 +7,7 @@ import App from './App'
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  window.history.replaceState({}, '', '/')
 })
 
 function jsonResponse(status: number, payload: unknown): Response {
@@ -62,5 +63,25 @@ describe('LogLens dashboard', () => {
 
     expect(await screen.findByText('The server returned an invalid response.')).toBeTruthy()
     expect(screen.queryByText(secretText)).toBeNull()
+  })
+
+  it('renders the architecture, responsibilities, and synthetic demo page', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse(200, { status: 'ok', mongo: 'up', redis: 'up' })),
+    )
+    window.history.pushState({}, '', '/architecture-demo')
+
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: 'Architecture & Demo' })).toBeTruthy()
+    expect(screen.getByRole('group', { name: /Architecture diagram/ })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Investigation workflow' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Deterministic pipeline' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'AI provider' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Open dashboard' }).getAttribute('href')).toBe('/')
+    expect(screen.getByRole('img', { name: /Evidence graph from the synthetic/ })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Watch 16-second browser walkthrough' })).toBeTruthy()
+    expect(await screen.findByText('API healthy · Mongo up · Redis up')).toBeTruthy()
   })
 })

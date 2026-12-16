@@ -2,6 +2,10 @@
 
 LogLens is a local incident-investigation workbench for structured JSONL and timestamped plaintext logs. Deterministic parsing, normalization, error fingerprints, and evidence relationships are the primary analysis. Optional AI produces bounded, cited hypotheses from a saved evidence snapshot; it does not determine the analysis or establish root cause.
 
+**Release state:** The source repository is public and `main` is the default branch. The client runs locally; no hosted production deployment or tagged release is claimed. See the [public repository](https://github.com/Ashwanthbingi/LogLens) and [main branch](https://github.com/Ashwanthbingi/LogLens/tree/main).
+
+The React app includes an **Architecture & Demo** page at `/architecture-demo` with the system flow, deterministic/AI boundaries, guided synthetic walkthrough, and actual screenshots and recording.
+
 ## Architecture
 
 ```mermaid
@@ -85,7 +89,7 @@ Verified locally on 2026-12-16:
 | `npm run dev:infra` from the isolated copy                           | Passed; healthy MongoDB and Redis Compose services were available                      |
 | `npm run test:e2e` with an isolated MongoDB database and Redis DB 14 | Passed; 1 Playwright workflow, including proxied health and cited evidence             |
 | `npm run typecheck`                                                  | Passed for contracts, server, and client                                               |
-| `npm test`                                                           | Passed: 79 server tests and 2 client tests                                             |
+| `npm test`                                                           | Passed: 79 server tests and 3 client tests                                             |
 | `npm run build`                                                      | Passed; the client bundle emits a size advisory and a React compiler directive warning |
 | `npm run lint`                                                       | Passed for the client, server, shared contracts, and Playwright workflow               |
 | `npm run format:check`                                               | Passed for source, configuration, and documentation                                    |
@@ -103,6 +107,7 @@ The optional OpenAI provider was not called live; the adapter was tested with mo
 - [Security and privacy](docs/SECURITY_AND_PRIVACY.md)
 - [AI usage log](docs/AI_USAGE_LOG.md)
 - [Code0 usage log](docs/CODE0_USAGE_LOG.md)
+- [Technical defense, 25 questions, and demo outline](docs/TECHNICAL_DEFENSE.md)
 - [Known limitations](docs/KNOWN_LIMITATIONS.md)
 - [Synthetic sample notes](samples/README.md)
 

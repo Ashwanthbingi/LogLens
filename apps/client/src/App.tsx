@@ -77,6 +77,10 @@ function AppShell() {
           LogLens
         </Link>
         <p>Evidence-driven incident investigation</p>
+        <nav className="topnav" aria-label="Primary navigation">
+          <Link to="/">Dashboard</Link>
+          <Link to="/architecture-demo">Architecture &amp; Demo</Link>
+        </nav>
         <HealthStatus />
       </header>
       <main className="page">
@@ -1072,6 +1076,265 @@ function EvidenceReferences({
   )
 }
 
+const REPOSITORY_RAW_URL = 'https://raw.githubusercontent.com/Ashwanthbingi/LogLens/main'
+
+function ArchitectureDiagram() {
+  return (
+    <div
+      className="architecture-map"
+      role="group"
+      aria-label="Architecture diagram: React dashboard through Vite to Express API; MongoDB persists records; Redis and BullMQ dispatch batch and investigation jobs to workers; investigation workers send bounded snapshots to the configured provider."
+    >
+      <div className="architecture-lane">
+        <div className="architecture-node">
+          <strong>React dashboard</strong>
+          <span>Upload · groups · graph · review</span>
+        </div>
+        <span className="architecture-arrow" aria-hidden="true">
+          →
+        </span>
+        <div className="architecture-node">
+          <strong>Vite proxy</strong>
+          <span>Forwards local /api requests</span>
+        </div>
+        <span className="architecture-arrow" aria-hidden="true">
+          →
+        </span>
+        <div className="architecture-node architecture-node-accent">
+          <strong>Express API</strong>
+          <span>Validated routes · application services</span>
+        </div>
+        <span className="architecture-arrow" aria-hidden="true">
+          ↔
+        </span>
+        <div className="architecture-node architecture-node-data">
+          <strong>MongoDB</strong>
+          <span>Source of truth · indexes · checkpoints</span>
+        </div>
+      </div>
+      <div className="architecture-lane architecture-lane-workers">
+        <p className="architecture-api-queue">
+          Express API enqueues asynchronous jobs in Redis/BullMQ
+          <span aria-hidden="true">↓</span>
+        </p>
+        <div className="architecture-node architecture-node-queue">
+          <strong>Redis + BullMQ</strong>
+          <span>Batch and investigation queues</span>
+        </div>
+        <span className="architecture-arrow" aria-hidden="true">
+          →
+        </span>
+        <div className="architecture-worker-stack">
+          <div className="architecture-node">
+            <strong>Batch worker</strong>
+            <span>Parse · redact · fingerprint · group · graph</span>
+          </div>
+          <div className="architecture-node">
+            <strong>Investigation worker</strong>
+            <span>Freeze bounded evidence · validate citations</span>
+          </div>
+        </div>
+        <span className="architecture-arrow" aria-hidden="true">
+          →
+        </span>
+        <div className="architecture-node architecture-node-provider">
+          <strong>Provider adapter</strong>
+          <span>Mock by default · optional OpenAI-compatible API</span>
+        </div>
+        <p className="architecture-flow-note">
+          Batch workers perform deterministic processing and persist results in MongoDB. Only the investigation worker
+          calls the provider, using a bounded snapshot; provider failure does not invalidate batch analysis.
+        </p>
+      </div>
+      <p className="fine-print">
+        Shared Zod contracts in <code>packages/contracts</code> define the API and investigation shapes.
+      </p>
+    </div>
+  )
+}
+
+function ArchitectureDemoPage() {
+  return (
+    <section className="architecture-page">
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">LogLens 2.0 · local evaluation</p>
+          <h1>Architecture &amp; Demo</h1>
+          <p className="lede">
+            A deterministic-first log investigation workflow with optional, evidence-bounded AI assistance.
+          </p>
+        </div>
+        <span className="status-badge status-completed">Mock provider by default</span>
+      </div>
+
+      <section className="panel" aria-labelledby="overview-title">
+        <h2 id="overview-title">Project overview</h2>
+        <p>
+          LogLens ingests synthetic or scrubbed JSONL and timestamped plaintext logs, then turns them into normalized
+          events, repeatable error groups, and explainable evidence relationships. Investigators can open an incident
+          and review competing AI-assisted hypotheses against a saved snapshot.
+        </p>
+        <div className="overview-tags" aria-label="Project characteristics">
+          <span>Deterministic analysis</span>
+          <span>Idempotent jobs</span>
+          <span>Bounded evidence</span>
+          <span>Local evaluation</span>
+        </div>
+      </section>
+
+      <section className="panel" aria-labelledby="architecture-title">
+        <div className="section-heading">
+          <div>
+            <h2 id="architecture-title">System architecture</h2>
+            <p className="muted">The API and workers share contracts and durable MongoDB state.</p>
+          </div>
+          <a className="text-link" href={`${REPOSITORY_RAW_URL}/docs/ARCHITECTURE.md`} target="_blank" rel="noreferrer">
+            Architecture notes
+          </a>
+        </div>
+        <ArchitectureDiagram />
+      </section>
+
+      <section className="panel" aria-labelledby="workflow-title">
+        <h2 id="workflow-title">Investigation workflow</h2>
+        <ol className="workflow-steps">
+          <li>
+            <strong>Ingest</strong>
+            <span>Upload a supported file or start with the checked-in synthetic example.</span>
+          </li>
+          <li>
+            <strong>Normalize and protect</strong>
+            <span>
+              Parse records, normalize timestamps and levels, and redact sensitive-looking values before persistence.
+            </span>
+          </li>
+          <li>
+            <strong>Correlate deterministically</strong>
+            <span>Fingerprint repeated errors and build a capped graph with explicit relationship reasons.</span>
+          </li>
+          <li>
+            <strong>Open an incident</strong>
+            <span>Select relevant groups and review supporting and counter-evidence in context.</span>
+          </li>
+          <li>
+            <strong>Review bounded hypotheses</strong>
+            <span>Inspect cited suggestions and Read-only checks; the output is not a confirmed root cause.</span>
+          </li>
+        </ol>
+      </section>
+
+      <section className="responsibility-grid" aria-label="Deterministic and AI responsibilities">
+        <article className="panel responsibility-card">
+          <p className="eyebrow">Always primary</p>
+          <h2>Deterministic pipeline</h2>
+          <ul>
+            <li>Parsing, normalization, redaction, and stable event identities</li>
+            <li>Versioned fingerprints, groups, and explainable graph edges</li>
+            <li>MongoDB persistence and retry-safe worker checkpoints</li>
+            <li>Snapshot selection, counter-evidence, and event-reference validation</li>
+          </ul>
+        </article>
+        <article className="panel responsibility-card">
+          <p className="eyebrow">Optional assistance</p>
+          <h2>AI provider</h2>
+          <ul>
+            <li>Receives a capped, immutable snapshot—not the raw uploaded file</li>
+            <li>Returns hypotheses that are parsed and checked against shared schemas</li>
+            <li>Every evidence citation must resolve inside that snapshot</li>
+            <li>Provider failures are isolated from completed deterministic analysis</li>
+          </ul>
+          <p className="fine-print">
+            The mock provider is the default. No live provider request was performed for this release.
+          </p>
+        </article>
+      </section>
+
+      <section className="panel guided-demo" aria-labelledby="demo-title">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Guided synthetic demo</p>
+            <h2 id="demo-title">Follow one sample incident</h2>
+          </div>
+          <Link className="button button-primary" to="/">
+            Open dashboard
+          </Link>
+        </div>
+        <ol className="demo-steps">
+          <li>
+            Choose <strong>Load synthetic demo</strong> to upload the checked-in sample and deployment marker.
+          </li>
+          <li>Wait for the batch to complete, then inspect Events, Error groups, and the Evidence graph.</li>
+          <li>Select a group to create an incident and start a mock investigation.</li>
+          <li>Review the immutable snapshot, cited excerpts, counter-evidence, and uncertainty labels.</li>
+        </ol>
+        <div className="demo-gallery">
+          <a
+            href={`${REPOSITORY_RAW_URL}/docs/screenshots/synthetic-evidence-graph.png`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <img
+              src={`${REPOSITORY_RAW_URL}/docs/screenshots/synthetic-evidence-graph.png`}
+              alt="Evidence graph from the synthetic payment and checkout sample"
+              loading="lazy"
+            />
+            <span>Evidence graph · synthetic sample</span>
+          </a>
+          <a
+            href={`${REPOSITORY_RAW_URL}/docs/screenshots/synthetic-investigation.png`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <img
+              src={`${REPOSITORY_RAW_URL}/docs/screenshots/synthetic-investigation.png`}
+              alt="Completed mock investigation with its evidence snapshot and citations"
+              loading="lazy"
+            />
+            <span>Investigation · mock provider</span>
+          </a>
+        </div>
+        <a
+          className="button button-secondary"
+          href={`${REPOSITORY_RAW_URL}/docs/demo-recordings/loglens-synthetic-walkthrough.webm`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Watch 16-second browser walkthrough
+        </a>
+      </section>
+
+      <section className="panel" aria-labelledby="limitations-title">
+        <h2 id="limitations-title">Limitations and safe use</h2>
+        <ul className="limitations-list">
+          <li>Local evaluation only: authentication and production deployment hardening are not included.</li>
+          <li>Redaction is best-effort; use synthetic or independently scrubbed logs only.</li>
+          <li>The default mock provider is deterministic and is not evidence of live-model behavior.</li>
+          <li>Live provider behavior was not verified; no credential values were inspected or sent.</li>
+          <li>Graph proximity and AI hypotheses describe evidence, not causation or confirmed root cause.</li>
+        </ul>
+        <div className="button-row">
+          <a
+            className="text-link"
+            href={`${REPOSITORY_RAW_URL}/docs/SECURITY_AND_PRIVACY.md`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Security and privacy
+          </a>
+          <a
+            className="text-link"
+            href={`${REPOSITORY_RAW_URL}/docs/KNOWN_LIMITATIONS.md`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Known limitations
+          </a>
+        </div>
+      </section>
+    </section>
+  )
+}
+
 function NotFound() {
   return (
     <div className="panel empty-state">
@@ -1087,6 +1350,7 @@ function App() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<DashboardPage />} />
+          <Route path="architecture-demo" element={<ArchitectureDemoPage />} />
           <Route path="batches/:batchId" element={<BatchFrame />}>
             <Route index element={<BatchOverview />} />
             <Route path="events" element={<EventsPage />} />

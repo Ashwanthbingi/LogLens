@@ -7,6 +7,15 @@ test('synthetic sample to an evidence-linked mock investigation', async ({ page 
   expect(await healthResponse.json()).toEqual({ status: 'ok', mongo: 'up', redis: 'up' })
   await expect(page.locator('.health-chip')).toContainText('API healthy', { timeout: 30_000 })
 
+  await page.getByRole('link', { name: 'Architecture & Demo' }).click()
+  await expect(page).toHaveURL(/\/architecture-demo$/)
+  await expect(page.getByRole('heading', { name: 'System architecture' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Deterministic pipeline' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'AI provider' })).toBeVisible()
+  await expect(page.getByRole('img', { name: /Evidence graph from the synthetic/ })).toBeVisible()
+  await page.getByRole('link', { name: 'Open dashboard' }).click()
+  await expect(page).toHaveURL('/')
+
   await page.getByRole('button', { name: 'Load synthetic demo' }).click()
   await expect(page).toHaveURL(/\/batches\/[^/]+$/)
   await expect(page.getByRole('heading', { name: 'Batch overview' })).toBeVisible()
