@@ -65,7 +65,7 @@ Watch the [real-browser synthetic walkthrough](docs/demo-recordings/loglens-synt
 | `npm run test:integration` | Rerun the isolated MongoDB/Redis upload-deduplication, worker-retry, graph, and identifier integration tests |
 | `npm run test:e2e`         | Run the Playwright workflow; starts API, worker, and client, but requires MongoDB and Redis                  |
 
-The server suite and `npm run test:integration` require MongoDB on `localhost:27017` and Redis on `localhost:6379`. The live tests use a unique `loglens_test_*` database and dedicated queue name, not the normal `loglens` database.
+The server suite and `npm run test:integration` require MongoDB on `localhost:27017` and Redis on `localhost:6379`. The live tests use a unique `loglens_test_*` database and dedicated queue name, not the normal `loglens` database. For isolated service ports, set `LOGLENS_TEST_MONGO_PORT` and `LOGLENS_TEST_REDIS_PORT` before running the integration suite.
 
 For the browser test, install the Playwright browser once with `npx playwright install chromium`. Start MongoDB and Redis first with `npm run dev:infra`; ensure the server's environment points at those services and uses `AI_PROVIDER=mock`. Stop any already-running API/client development processes before `npm run test:e2e`, because Playwright starts its own processes. Point `MONGO_URL` at a disposable database and `REDIS_URL` at an unused Redis logical database: the test writes a synthetic batch, incident, and investigation. The test checks the proxied health response, processed batch, graph rendering and zoom/relationship controls, incident, mock investigation, and a cited event resolving inside the saved snapshot.
 

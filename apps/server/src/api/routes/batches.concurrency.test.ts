@@ -26,8 +26,20 @@ const NORMAL_DB_NAME = 'loglens';
 const RUN_SUFFIX = `${process.pid}_${Date.now().toString(36)}`;
 const TEST_DB_NAME = `${TEST_DB_PREFIX}${RUN_SUFFIX}`;
 const TEST_QUEUE_NAME = `loglens-batch-processing-test-${RUN_SUFFIX}`;
-const MONGO_URI = `mongodb://localhost:27017/${TEST_DB_NAME}`;
-const REDIS_URL = 'redis://localhost:6379';
+const TEST_MONGO_PORT = Number(process.env.LOGLENS_TEST_MONGO_PORT ?? 27017);
+const TEST_REDIS_PORT = Number(process.env.LOGLENS_TEST_REDIS_PORT ?? 6379);
+if (
+  !Number.isInteger(TEST_MONGO_PORT) ||
+  TEST_MONGO_PORT < 1 ||
+  TEST_MONGO_PORT > 65535 ||
+  !Number.isInteger(TEST_REDIS_PORT) ||
+  TEST_REDIS_PORT < 1 ||
+  TEST_REDIS_PORT > 65535
+) {
+  throw new Error('Integration test service ports must be valid TCP port numbers.');
+}
+const MONGO_URI = `mongodb://localhost:${TEST_MONGO_PORT}/${TEST_DB_NAME}`;
+const REDIS_URL = `redis://localhost:${TEST_REDIS_PORT}`;
 
 const content = Buffer.from(
   '{"timestamp":"2026-12-16T09:00:00Z","level":"info","message":"synthetic concurrent upload"}\n',
