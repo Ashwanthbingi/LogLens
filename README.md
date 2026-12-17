@@ -6,7 +6,7 @@ LogLens is a local incident-investigation workbench for structured JSONL and tim
 
 The React app includes an **Architecture & Demo** page at `/architecture-demo` with the system flow, deterministic/AI boundaries, guided synthetic walkthrough, and actual screenshots and recording.
 
-## Features
+## Features and functionality
 
 - Ingest JSONL and timestamped plaintext logs, with bounded validation diagnostics, normalization, and best-effort redaction.
 - Deduplicate uploads by content hash and process accepted batches through MongoDB-backed state and Redis/BullMQ workers.
@@ -22,7 +22,7 @@ The React app includes an **Architecture & Demo** page at `/architecture-demo` w
 - **Verification and local services:** Vitest, Supertest, Playwright, ESLint, Prettier, and Docker Compose.
 - **Optional AI:** Mock provider by default; environment-configured OpenAI adapter when explicitly enabled.
 
-## Repository structure
+## Top-level repository layout
 
 | Path                  | Contents                                                       |
 | --------------------- | -------------------------------------------------------------- |
@@ -34,17 +34,34 @@ The React app includes an **Architecture & Demo** page at `/architecture-demo` w
 | `samples/`            | Synthetic sample guidance                                      |
 | `docker-compose.yml`  | Local MongoDB and Redis services                               |
 
-## API overview
+## API endpoints
 
-All routes are under `/api`; JSON request and response contracts are shared and validated. The API provides health status; batch upload, listing, detail, event, group, graph, and deletion routes; and incident creation, detail/status updates, investigation queueing/history, and investigation detail. See the [API reference](docs/API.md) for methods, payloads, limits, statuses, and response behavior.
+All routes are under `/api`; JSON request and response contracts are shared and validated.
 
-## Code0 review experience
+| Method        | Endpoint                                    | Purpose                                                 |
+| ------------- | ------------------------------------------- | ------------------------------------------------------- |
+| `GET`         | `/api/health`                               | MongoDB and Redis health                                |
+| `POST`, `GET` | `/api/batches`                              | Upload a log batch; list recent batches                 |
+| `GET`         | `/api/batches/:batchId`                     | Read batch status, stats, and diagnostics               |
+| `GET`         | `/api/batches/:batchId/events`              | Read a filtered event page                              |
+| `GET`         | `/api/batches/:batchId/groups`              | Read deterministic error groups                         |
+| `GET`         | `/api/batches/:batchId/graph`               | Read the bounded correlation graph                      |
+| `DELETE`      | `/api/batches/:batchId`                     | Delete a batch and persisted analysis                   |
+| `POST`        | `/api/incidents`                            | Create an incident from error groups                    |
+| `GET`         | `/api/incidents/:incidentId`                | Read incident details and status                        |
+| `PATCH`       | `/api/incidents/:incidentId/status`         | Update incident status                                  |
+| `POST`, `GET` | `/api/incidents/:incidentId/investigations` | Queue an investigation; list its history                |
+| `GET`         | `/api/investigations/:investigationId`      | Read run status, saved snapshot, hypotheses, and checks |
+
+See the [API reference](docs/API.md) for payloads, limits, statuses, validation, and response behavior.
+
+## Code0 experience
 
 The three Code0 activities were focused reviews and test-tracing exercises; Code0 did not implement LogLens features or author the changes.
 
-- **Fingerprint normalization review:** Code0 identified that a test name claimed timestamp/UUID normalization without explicit assertions. The user added a regression assertion for canonicalization and fingerprint stability: the focused test went from 3 to 4 passing tests.
-- **Deployment relationship review:** Code0 examined whether the deployment edge represented temporal association rather than causation and reported no finding; the existing graph test passed (2 tests).
-- **Unknown citation trace:** Code0 traced how an event reference absent from the saved snapshot is rejected and reported no finding; the validation test passed (2 tests).
+- **Fingerprint normalization review:** Code0 found the named test did not explicitly assert timestamp/UUID normalization. The user added regression assertions for canonicalization and fingerprint stability; no production code changed. `npm run test --workspace=@loglens/server -- src/fingerprinting/fingerprint.test.ts` passed: 1 file, 4 tests (up from 3).
+- **Deployment relationship review:** Code0 checked that deployment edges express temporal association, not causation, and reported no finding. No code changed. `npm run test --workspace=@loglens/server -- src/correlation/buildGraph.test.ts` passed: 1 file, 2 tests.
+- **Unknown citation trace:** Code0 traced rejection of event references absent from the saved snapshot and reported no finding. No code changed. `npm run test --workspace=@loglens/server -- src/investigation/validateOutput.test.ts` passed: 1 file, 2 tests.
 
 Prompts, decisions, and exact independent test results are recorded in [the Code0 usage log](docs/CODE0_USAGE_LOG.md).
 
