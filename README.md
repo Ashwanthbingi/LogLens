@@ -6,6 +6,48 @@ LogLens is a local incident-investigation workbench for structured JSONL and tim
 
 The React app includes an **Architecture & Demo** page at `/architecture-demo` with the system flow, deterministic/AI boundaries, guided synthetic walkthrough, and actual screenshots and recording.
 
+## Features
+
+- Ingest JSONL and timestamped plaintext logs, with bounded validation diagnostics, normalization, and best-effort redaction.
+- Deduplicate uploads by content hash and process accepted batches through MongoDB-backed state and Redis/BullMQ workers.
+- Group errors with deterministic fingerprints and inspect a bounded evidence graph whose relationships explain observed associations, not proven causes.
+- Create and track incidents, then investigate them using an immutable, size- and event-bounded snapshot with supporting and counter-evidence.
+- Review mock-provider hypotheses with validated citations to saved events. An optional OpenAI adapter is available; AI is not the source of deterministic analysis or a root-cause verdict.
+
+## Technology stack
+
+- **Client:** React, TypeScript, Vite, React Router, and React Flow (`@xyflow/react`).
+- **API and workers:** Node.js, TypeScript, Express, Mongoose/MongoDB, Redis with BullMQ, and Pino.
+- **Shared validation:** Zod contracts in `packages/contracts`, used across client, API, and workers.
+- **Verification and local services:** Vitest, Supertest, Playwright, ESLint, Prettier, and Docker Compose.
+- **Optional AI:** Mock provider by default; environment-configured OpenAI adapter when explicitly enabled.
+
+## Repository structure
+
+| Path                  | Contents                                                       |
+| --------------------- | -------------------------------------------------------------- |
+| `apps/client/`        | React dashboard, API client, styles, and synthetic demo data   |
+| `apps/server/`        | Express API, deterministic analysis, repositories, and workers |
+| `packages/contracts/` | Shared Zod schemas and TypeScript contracts                    |
+| `e2e/`                | Playwright end-to-end workflow                                 |
+| `docs/`               | API, architecture, safety, usage records, and demo artifacts   |
+| `samples/`            | Synthetic sample guidance                                      |
+| `docker-compose.yml`  | Local MongoDB and Redis services                               |
+
+## API overview
+
+All routes are under `/api`; JSON request and response contracts are shared and validated. The API provides health status; batch upload, listing, detail, event, group, graph, and deletion routes; and incident creation, detail/status updates, investigation queueing/history, and investigation detail. See the [API reference](docs/API.md) for methods, payloads, limits, statuses, and response behavior.
+
+## Code0 review experience
+
+The three Code0 activities were focused reviews and test-tracing exercises; Code0 did not implement LogLens features or author the changes.
+
+- **Fingerprint normalization review:** Code0 identified that a test name claimed timestamp/UUID normalization without explicit assertions. The user added a regression assertion for canonicalization and fingerprint stability: the focused test went from 3 to 4 passing tests.
+- **Deployment relationship review:** Code0 examined whether the deployment edge represented temporal association rather than causation and reported no finding; the existing graph test passed (2 tests).
+- **Unknown citation trace:** Code0 traced how an event reference absent from the saved snapshot is rejected and reported no finding; the validation test passed (2 tests).
+
+Prompts, decisions, and exact independent test results are recorded in [the Code0 usage log](docs/CODE0_USAGE_LOG.md).
+
 ## Architecture
 
 ```mermaid
